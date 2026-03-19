@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Passive Voice Writing Challenge - Optimized</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body { 
+            font-family: 'Inter', sans-serif; 
+            overflow-x: hidden;
+            background-color: #f1f5f9;
+        }
+        /* Tối ưu chiều cao cho màn hình 1536x864 (1920x1080 @ 125%) */
+        .main-container {
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            padding: 1rem;
+        }
+        .explanation { display: none; margin-top: 8px; padding: 8px; background: #f8fafc; border-left: 3px solid #6366f1; border-radius: 4px; font-size: 0.85rem; }
+        .token-tag { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 10px; font-weight: 600; text-transform: uppercase; margin: 1px; }
+        .quiz-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            flex-grow: 1;
+            overflow-y: auto;
+            padding-bottom: 1rem;
+        }
+        /* Câu lẻ ở cuối sẽ chiếm 2 cột */
+        .quiz-item:last-child:nth-child(odd) {
+            grid-column: span 2;
+        }
+        input:disabled { background-color: #f8fafc; cursor: not-allowed; }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+    </style>
+</head>
+<body class="text-slate-900">
+
+    <div class="main-container max-w-7xl mx-auto">
+        <header class="flex justify-between items-center mb-4 bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+            <div>
+                <h1 class="text-xl font-bold text-indigo-900">Passive Voice Challenge / Luyện viết câu bị động</h1>
+                <p class="text-slate-500 text-xs font-medium">👉 Active:S + V + O (+ Adv) 👉 Passive:O + be (chia theo thì của V) + V3 (+ by + S) (+ Adv) </p>
+                <p class="text-slate-400 text-xs font-medium">Chuyển các câu sau sang dạng Bị Động. Chấm điểm theo từ khóa thông minh, và dấu câu cuối (. ? !).</p>
+                <p class="text-slate-300 text-xs font-medium">Cách làm câu hỏi: làm câu thường rồi đưa động từ hỏi lên. Câu có who thì thay who = someone cho dễ hiểu rồi chuyển sau đó thay someone = whom, vd: Who are following you? > Someone are following you> You are followed by whom > By whom are you followed? </p>
+            </div>
+            <div class="flex gap-3">
+                <div class="bg-indigo-50 px-3 py-1.5 rounded-lg text-indigo-700 text-xs font-bold border border-indigo-100">
+                    Tiến độ: <span id="progress-count">0</span>/100
+                </div>
+                <div class="bg-emerald-50 px-3 py-1.5 rounded-lg text-emerald-700 text-xs font-bold border border-emerald-100">
+                    Điểm TB: <span id="avg-score">0</span>%
+                </div>
+            </div>
+        </header>
+
+        <div id="quiz-area" class="quiz-grid"></div>
+
+        <footer class="mt-4 bg-white p-4 rounded-2xl shadow-lg border border-slate-200">
+            <div class="flex items-center justify-between gap-4">
+                <div id="session-result" class="text-indigo-800 font-bold text-sm hidden"></div>
+                <div class="flex gap-3 ml-auto">
+                    <button onclick="generateTest()" class="bg-slate-800 hover:bg-slate-900 text-white px-6 py-2.5 rounded-xl text-sm font-bold transition-all active:scale-95">
+                        🔄 Đổi 5 câu mới
+                    </button>
+                    <button onclick="checkAnswers()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-8 py-2.5 rounded-xl text-sm font-bold shadow-md shadow-indigo-200 transition-all active:scale-95">
+                        ✅ Chấm điểm & Lưu
+                    </button>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        const bank = [
+            // Dữ liệu 100 câu từ file luyen_passive.html
+            { id: 1, q: "The waiter brings the bill.", a: "The bill is brought by the waiter.", e: "Hiện tại đơn: S + am/is/are + V3/ed." },
+            { id: 2, q: "The mother hugs the children.", a: "The children are hugged by the mother.", e: "Children là số nhiều nên dùng 'are'." },
+            { id: 3, q: "She cleaned the house yesterday.", a: "The house was cleaned by her yesterday.", e: "Quá khứ đơn: S + was/were + V3/ed." },
+            { id: 4, q: "They built this bridge in 1990.", a: "This bridge was built in 1990.", e: "Built là dạng V3 của Build." },
+            { id: 5, q: "People speak English all over the world.", a: "English is spoken all over the world.", e: "Spoken là V3 của Speak." },
+            { id: 6, q: "The chef prepares the meal.", a: "The meal is prepared by the chef.", e: "Hiện tại đơn bị động." },
+            { id: 7, q: "The cat caught the mouse.", a: "The mouse was caught by the cat.", e: "Caught là V3 của Catch." },
+            { id: 8, q: "Steven Spielberg directed the movie.", a: "The movie was directed by Steven Spielberg.", e: "Quá khứ đơn." },
+            { id: 9, q: "Does the man help you?", a: "Are you helped by the man?", e: "Câu nghi vấn hiện tại đơn." },
+            { id: 10, q: "Did the mechanic fix the car?", a: "Was the car fixed by the mechanic?", e: "Câu nghi vấn quá khứ đơn." },
+            { id: 11, q: "The boys play football.", a: "Football is played by the boys.", e: "Hiện tại đơn." },
+            { id: 12, q: "Fire destroyed the building.", a: "The building was destroyed by fire.", e: "Quá khứ đơn." },
+            { id: 13, q: "The company hires new employees every year.", a: "New employees are hired by the company every year.", e: "Số nhiều dùng 'are'." },
+            { id: 14, q: "She bought a new car last week.", a: "A new car was bought by her last week.", e: "Bought là V3 của Buy." },
+            { id: 15, q: "He opens the door.", a: "The door is opened by him.", e: "Hiện tại đơn." },
+            { id: 16, q: "They planted many trees.", a: "Many trees were planted.", e: "Số nhiều dùng 'were'." },
+            { id: 17, q: "The doctor examines the patients.", a: "The patients are examined by the doctor.", e: "Hiện tại đơn." },
+            { id: 18, q: "Who wrote this book?", a: "Who was this book written by?", e: "Câu hỏi Wh- với Who." },
+            { id: 19, q: "Scientists discover new stars.", a: "New stars are discovered by scientists.", e: "Hiện tại đơn số nhiều." },
+            { id: 20, q: "The postman delivered the letter.", a: "The letter was delivered by the postman.", e: "Quá khứ đơn." },
+            { id: 21, q: "She is making a cake.", a: "A cake is being made by her.", e: "Tiếp diễn: To-be + being + V3/ed" },
+            { id: 22, q: "They are painting the wall.", a: "The wall is being painted by them.", e: "Hiện tại tiếp diễn." },
+            { id: 23, q: "He was fixing the roof.", a: "The roof was being fixed by him.", e: "Quá khứ tiếp diễn." },
+            { id: 24, q: "They were watching a movie.", a: "A movie was being watched by them.", e: "Quá khứ tiếp diễn." },
+            { id: 25, q: "The workers are building a new road.", a: "A new road is being built by the workers.", e: "Tiếp diễn." },
+            { id: 26, q: "We are playing a game.", a: "A game is being played by us.", e: "Hiện tại tiếp diễn." },
+            { id: 27, q: "She is writing a letter.", a: "A letter is being written by her.", e: "Written là V3 của Write." },
+            { id: 28, q: "They are discussing the plan.", a: "The plan is being discussed by them.", e: "Tiếp diễn." },
+            { id: 29, q: "The girl was drawing a picture.", a: "A picture was being drawn by the girl.", e: "Drawn là V3 của Draw." },
+            { id: 30, q: "He was driving a car.", a: "A car was being driven by him.", e: "Driven là V3 của Drive." },
+            { id: 31, q: "They are feeding the animals.", a: "The animals are being fed by them.", e: "Fed là V3 của Feed." },
+            { id: 32, q: "We are learning English.", a: "English is being learned by us.", e: "Tiếp diễn." },
+            { id: 33, q: "She is reading a book.", a: "A book is being read by her.", e: "Hoàn thành tiếp diễn." },
+            { id: 34, q: "The dog was chasing the cat.", a: "The cat was being chased by the dog.", e: "Quá khứ tiếp diễn." },
+            { id: 35, q: "Is she cleaning the room?", a: "Is the room being cleaned by her?", e: "Câu hỏi tiếp diễn." },
+            { id: 36, q: "Were they singing a song?", a: "Was a song being sung by them?", e: "Sung là V3 của Sing." },
+            { id: 37, q: "Who is following you?", a: "Who are you being followed by?", e: "Câu hỏi Who tiếp diễn." },
+            { id: 38, q: "He is recording a video.", a: "A video is being recorded by him.", e: "Tiếp diễn." },
+            { id: 39, q: "We were making lunch.", a: "Lunch was being made by us.", e: "Quá khứ tiếp diễn." },
+            { id: 40, q: "The artist is painting a portrait.", a: "A portrait is being painted by the artist.", e: "Tiếp diễn." },
+            { id: 41, q: "He has finished the work.", a: "The work has been finished by him.", e: "Hoàn thành: have/has + been + V3/ed" },
+            { id: 42, q: "They have invited us.", a: "We have been invited by them.", e: "Đổi Us thành We." },
+            { id: 43, q: "She had done the laundry.", a: "The laundry had been done by her.", e: "Quá khứ hoàn thành." },
+            { id: 44, q: "The company had sold the car.", a: "The car had been sold by the company.", e: "Quá khứ hoàn thành." },
+            { id: 45, q: "I have seen that movie.", a: "That movie has been seen by me.", e: "Hoàn thành." },
+            { id: 46, q: "Someone has stolen my bike.", a: "My bike has been stolen.", e: "Hoàn thành." },
+            { id: 47, q: "They have finished the project.", a: "The project has been finished by them.", e: "Hoàn thành." },
+            { id: 48, q: "He has broken the window.", a: "The window has been broken by him.", e: "Hoàn thành." },
+            { id: 49, q: "She has lost her key.", a: "Her key has been lost by her.", e: "Hoàn thành." },
+            { id: 50, q: "Scientists have discovered a cure.", a: "A cure has been discovered by scientists.", e: "Hoàn thành." },
+            { id: 51, q: "Had they informed you?", a: "Had you been informed by them?", e: "Câu hỏi QK hoàn thành." },
+            { id: 52, q: "Have you received the mail?", a: "Has the mail been received by you?", e: "Hoàn thành." },
+            { id: 53, q: "The storm had damaged the house.", a: "The house had been damaged by the storm.", e: "Quá khứ hoàn thành." },
+            { id: 54, q: "They have won the match.", a: "The match has been won by them.", e: "Hoàn thành." },
+            { id: 55, q: "Someone had told the secret.", a: "The secret had been told.", e: "QK hoàn thành." },
+            { id: 56, q: "The police have arrested the thief.", a: "The thief has been arrested by the police.", e: "Hoàn thành." },
+            { id: 57, q: "He has sent the email.", a: "The email has been sent by him.", e: "Hoàn thành." },
+            { id: 58, q: "She has forgotten my name.", a: "My name has been forgotten by her.", e: "Hoàn thành." },
+            { id: 59, q: "We had prepared the dinner.", a: "The dinner had been prepared by us.", e: "QK hoàn thành." },
+            { id: 60, q: "The cat has eaten the fish.", a: "The fish has been eaten by the cat.", e: "Hoàn thành." },
+            { id: 61, q: "I will call you tomorrow.", a: "You will be called by me tomorrow.", e: "Tương lai: will + be + V3/ed" },
+            { id: 62, q: "They can fix the problem.", a: "The problem can be fixed by them.", e: "Modal: Modal + be + V3/ed" },
+            { id: 63, q: "You must finish the report.", a: "The report must be finished by you.", e: "Modal." },
+            { id: 64, q: "She could play the piano.", a: "The piano could be played by her.", e: "Modal." },
+            { id: 65, q: "We should protect the environment.", a: "The environment should be protected by us.", e: "Modal." },
+            { id: 66, q: "He may sign the document.", a: "The document may be signed by him.", e: "Modal." },
+            { id: 67, q: "They might buy the house.", a: "The house might be bought by them.", e: "Modal." },
+            { id: 68, q: "You ought to help him.", a: "He ought to be helped by you.", e: "Modal." },
+            { id: 69, q: "They will build a new hospital.", a: "A new hospital will be built.", e: "Tương lai đơn." },
+            { id: 70, q: "Can you solve this puzzle?", a: "Can this puzzle be solved by you?", e: "Câu hỏi với Modal." },
+            { id: 71, q: "She will help you.", a: "You will be helped by her.", e: "Tương lai." },
+            { id: 72, q: "We must follow the rules.", a: "The rules must be followed by us.", e: "Modal." },
+            { id: 73, q: "The wind will blow the hat away.", a: "The hat will be blown away by the wind.", e: "Tương lai." },
+            { id: 74, q: "They should clean the room.", a: "The room should be cleaned by them.", e: "Modal." },
+            { id: 75, q: "You cannot park here.", a: "Parking is not allowed here.", e: "Cách chuyển bị động đặc biệt." },
+            { id: 76, q: "She will buy a gift.", a: "A gift will be bought by her.", e: "Tương lai." },
+            { id: 77, q: "We could see the stars.", a: "The stars could be seen by us.", e: "Modal." },
+            { id: 78, q: "He should pay the bill.", a: "The bill should be paid by him.", e: "Modal." },
+            { id: 79, q: "Will they open the shop?", a: "Will the shop be opened by them?", e: "Câu hỏi tương lai." },
+            { id: 80, q: "I must do my homework.", a: "My homework must be done by me.", e: "Modal." },
+            { id: 81, q: "He gave me a book.", a: "I was given a book by him.", e: "Hai tân ngữ." },
+            { id: 82, q: "She showed them the way.", a: "They were shown the way by her.", e: "Hai tân ngữ." },
+            { id: 83, q: "People say that he is rich.", a: "It is said that he is rich.", e: "Bị động đặc biệt." },
+            { id: 84, q: "They think she is a genius.", a: "She is thought to be a genius.", e: "Bị động đặc biệt." },
+            { id: 85, q: "Clean the floor!", a: "Let the floor be cleaned.", e: "Câu mệnh lệnh." },
+            { id: 86, q: "I have the barber cut my hair.", a: "I have my hair cut by the barber.", e: "Cấu trúc Causative." },
+            { id: 87, q: "She gets him to fix the car.", a: "She gets the car fixed by him.", e: "Cấu trúc Causative." },
+            { id: 88, q: "Don't touch this button!", a: "This button must not be touched.", e: "Mệnh lệnh phủ định." },
+            { id: 89, q: "I saw her cross the street.", a: "She was seen to cross the street.", e: "Giác quan." },
+            { id: 90, q: "They made him work hard.", a: "He was made to work hard.", e: "Cấu trúc Make." },
+            { id: 91, q: "The teacher told us to keep quiet.", a: "We were told to keep quiet by the teacher.", e: "Mệnh lệnh gián tiếp." },
+            { id: 92, q: "Nobody has invited him.", a: "He has not been invited.", e: "Phủ định." },
+            { id: 93, q: "Keep the silence!", a: "Let the silence be kept.", e: "Mệnh lệnh." },
+            { id: 94, q: "He likes people praising him.", a: "He likes being praised.", e: "Bị động V-ing." },
+            { id: 95, q: "They believe that the man is a spy.", a: "The man is believed to be a spy.", e: "Bị động đặc biệt." },
+            { id: 96, q: "Open your books!", a: "Let your books be opened.", e: "Mệnh lệnh." },
+            { id: 97, q: "We heard the phone ring.", a: "The phone was heard to ring.", e: "Giác quan." },
+            { id: 98, q: "She gave the cat some food.", a: "The cat was given some food by her.", e: "Hai tân ngữ." },
+            { id: 99, q: "I remember my father taking me to the zoo.", a: "I remember being taken to the zoo by my father.", e: "Bị động V-ing." },
+            { id: 100, q: "They will have finished the bridge by July.", a: "The bridge will have been finished by July.", e: "Tương lai hoàn thành bị động." }
+        ];
+
+        let stats = JSON.parse(localStorage.getItem('passive_compact_stats')) || {};
+        bank.forEach(q => { if(!stats[q.id]) stats[q.id] = { seen: 0, bestScore: 0, fails: 0 } });
+
+        let currentTestQuestions = [];
+
+        function saveStats() {
+            localStorage.setItem('passive_compact_stats', JSON.stringify(stats));
+            updateHeader();
+        }
+
+        function updateHeader() {
+            const mastered = Object.values(stats).filter(s => s.bestScore >= 0.85).length;
+            document.getElementById('progress-count').innerText = mastered;
+            const totalPoints = Object.values(stats).reduce((acc, s) => acc + (s.bestScore || 0), 0);
+            document.getElementById('avg-score').innerText = bank.length > 0 ? Math.round((totalPoints / bank.length) * 100) : 0;
+        }
+
+        function getTokensWithPunct(str) {
+            if (!str) return [];
+            let clean = str.trim().toLowerCase();
+            let lastChar = clean.slice(-1);
+            let hasPunct = /[.!?]/.test(lastChar);
+            let wordsPart = hasPunct ? clean.slice(0, -1) : clean;
+            let tokens = wordsPart.replace(/[,]/g, "").split(/\s+/).filter(w => w.length > 0);
+            if (hasPunct) tokens.push(lastChar);
+            return tokens;
+        }
+
+        function generateTest() {
+            const area = document.getElementById('quiz-area');
+            const res = document.getElementById('session-result');
+            area.innerHTML = '';
+            res.classList.add('hidden');
+
+            let weighted = bank.map(q => {
+                const s = stats[q.id];
+                let p = (s.seen === 0) ? 100 : (1 - s.bestScore) * 80 + (s.fails * 5);
+                return { q, p };
+            }).sort((a,b) => b.p - a.p);
+
+            currentTestQuestions = weighted.slice(0, 10).sort(() => Math.random() - 0.5).slice(0, 5).map(x => x.q);
+
+            currentTestQuestions.forEach((q, i) => {
+                area.insertAdjacentHTML('beforeend', `
+                    <div class="quiz-item bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                        <div>
+                            <div class="flex justify-between items-center mb-2">
+                                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Câu ${i+1}</span>
+                                <span id="pill-${i}" class="px-2 py-0.5 rounded bg-slate-100 text-slate-400 text-[9px] font-bold uppercase">Chưa làm</span>
+                            </div>
+                            <p class="text-sm font-bold text-slate-700 mb-3">${q.q}</p>
+                        </div>
+                        <input type="text" id="input-${i}" spellcheck="false" autocomplete="off"
+                            class="w-full p-2.5 rounded-lg border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10 outline-none transition-all text-sm" 
+                            placeholder="Viết câu bị động...">
+                        <div id="exp-${i}" class="explanation"></div>
+                    </div>
+                `);
+            });
+        }
+
+        function checkAnswers() {
+            let sessionScore = 0;
+            currentTestQuestions.forEach((q, i) => {
+                const input = document.getElementById(`input-${i}`);
+                const pill = document.getElementById(`pill-${i}`);
+                const exp = document.getElementById(`exp-${i}`);
+                
+                const userTk = getTokensWithPunct(input.value);
+                const targetTk = getTokensWithPunct(q.a);
+                
+                let matches = 0;
+                let matchedList = [];
+                targetTk.forEach(tk => {
+                    if(userTk.includes(tk)) {
+                        matches++;
+                        matchedList.push(tk);
+                    }
+                });
+
+                const ratio = targetTk.length > 0 ? matches / targetTk.length : 0;
+                sessionScore += ratio;
+
+                stats[q.id].seen++;
+                if(ratio > (stats[q.id].bestScore || 0)) stats[q.id].bestScore = ratio;
+                if(ratio < 0.7) stats[q.id].fails++;
+
+                pill.innerText = `${Math.round(ratio*100)}% OK`;
+                if(ratio >= 0.9) {
+                    pill.className = "px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[9px] font-bold uppercase";
+                    input.classList.add('border-emerald-500', 'bg-emerald-50/30');
+                } else if(ratio >= 0.5) {
+                    pill.className = "px-2 py-0.5 rounded bg-amber-100 text-amber-700 text-[9px] font-bold uppercase";
+                    input.classList.add('border-amber-500');
+                } else {
+                    pill.className = "px-2 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-bold uppercase";
+                    input.classList.add('border-rose-500');
+                }
+
+                let tokenHtml = targetTk.map(t => {
+                    const isMatched = matchedList.includes(t);
+                    const isPunct = /[.!?]/.test(t);
+                    let colorClass = isMatched ? 'bg-emerald-500 text-white' : 'bg-slate-200 text-slate-400';
+                    return `<span class="token-tag ${colorClass}">${isPunct ? 'Dấu ' + t : t}</span>`;
+                }).join('');
+
+                exp.innerHTML = `
+                    <div class="mb-1">✓ <span class="font-bold text-indigo-700">${q.a}</span></div>
+                    <div class="mb-2 text-slate-500 italic text-[11px]">${q.e}</div>
+                    <div class="flex flex-wrap">${tokenHtml}</div>
+                `;
+                exp.style.display = 'block';
+                input.disabled = true;
+            });
+
+            saveStats();
+            const res = document.getElementById('session-result');
+            res.innerHTML = `Lượt này: ${Math.round((sessionScore/5)*100)}% - Đã lưu tiến độ!`;
+            res.classList.remove('hidden');
+            
+            // Cuộn xuống cuối để xem nút nếu cần (nhưng grid thường sẽ không cần cuộn)
+            document.querySelector('footer').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        updateHeader();
+        generateTest();
+    </script>
+</body>
+</html>
